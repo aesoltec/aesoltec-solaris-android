@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "SolarProject": {
+      "title": "SolarProject",
+      "description": "Synchronized photovoltaic sizing project with modular site, system/wiring, finance maps and appliance list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "name": { "type": "string", "description": "Project title" },
+        "clientLocationName": { "type": "string", "description": "Site or city label" },
+        "mode": { "type": "string", "enum": ["GRID_TIED", "OFF_GRID", "HYBRID"] },
+        "status": { "type": "string", "enum": ["IN_PROGRESS", "COMPLETED"] },
+        "notes": { "type": "string" },
+        "siteConfig": { "type": "object", "description": "Solar irradiation (HSP/GHI), coordinates, orientation and panel config" },
+        "systemConfig": { "type": "object", "description": "Load regime, consumption mode, meter, battery bank and DC wiring config" },
+        "financeConfig": { "type": "object", "description": "Tariffs, self-consumption, subsidies, inflation and maintenance" },
+        "appliances": { "type": "array", "description": "Bounded list of up to 50 appliance items" },
+        "clientUpdatedAtMs": { "type": "integer", "description": "Client modification epoch millis for Room sync conflict resolution" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "clientLocationName",
+        "mode",
+        "status",
+        "notes",
+        "siteConfig",
+        "systemConfig",
+        "financeConfig",
+        "appliances",
+        "clientUpdatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SolarProjectVersion": {
+      "title": "SolarProjectVersion",
+      "description": "Immutable snapshot of a SolarProject stored in Firestore for modification history and version restore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "projectId": { "type": "string", "description": "Parent SolarProject document ID" },
+        "snapshotReason": {
+          "type": "string",
+          "enum": ["MANUAL_SAVE", "AUTO_SYNC", "PRE_RESTORE", "RESTORE"]
+        },
+        "changeSummary": { "type": "string", "description": "Human-readable summary of project parameters at this version" },
+        "name": { "type": "string" },
+        "clientLocationName": { "type": "string" },
+        "mode": { "type": "string", "enum": ["GRID_TIED", "OFF_GRID", "HYBRID"] },
+        "status": { "type": "string", "enum": ["IN_PROGRESS", "COMPLETED"] },
+        "notes": { "type": "string" },
+        "siteConfig": { "type": "object" },
+        "systemConfig": { "type": "object" },
+        "financeConfig": { "type": "object" },
+        "appliances": { "type": "array" },
+        "installedPeakPowerKwc": { "type": "number" },
+        "panelCount": { "type": "integer" },
+        "annualConsumptionKwh": { "type": "number" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "snapshotReason",
+        "changeSummary",
+        "name",
+        "clientLocationName",
+        "mode",
+        "status",
+        "notes",
+        "siteConfig",
+        "systemConfig",
+        "financeConfig",
+        "appliances",
+        "installedPeakPowerKwc",
+        "panelCount",
+        "annualConsumptionKwh",
+        "clientUpdatedAtMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/solar_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/SolarProject" },
+      "description": "User-scoped solar sizing projects synchronized across devices alongside local Room database."
+    },
+    "/users/{userId}/solar_projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/SolarProjectVersion" },
+      "description": "Immutable chronological modification history snapshots for each solar project, supporting version restore."
+    }
+  }
+}

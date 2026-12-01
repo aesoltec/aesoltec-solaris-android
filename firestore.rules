@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSiteConfig(site) {
+      return site is map &&
+             site.keys().hasAll(['zoneId', 'dailyHsp', 'monthlyHsp', 'irradiationSource', 'orientation', 'panelPowerWp', 'panelAreaM2', 'spacingMarginPercent']) &&
+             site.keys().hasOnly(['zoneId', 'dailyHsp', 'dailyGhiKwhM2', 'optimalTiltDeg', 'monthlyHsp', 'irradiationSource', 'latitude', 'longitude', 'orientation', 'panelPowerWp', 'panelAreaM2', 'spacingMarginPercent', 'customPr']) &&
+             site.zoneId is string && site.zoneId.size() <= 64 &&
+             site.dailyHsp is number && site.dailyHsp > 0 && site.dailyHsp <= 12 &&
+             (!('dailyGhiKwhM2' in site) || (site.dailyGhiKwhM2 is number && site.dailyGhiKwhM2 > 0 && site.dailyGhiKwhM2 <= 12)) &&
+             (!('optimalTiltDeg' in site) || (site.optimalTiltDeg is int && site.optimalTiltDeg >= 0 && site.optimalTiltDeg <= 90)) &&
+             site.monthlyHsp is list && site.monthlyHsp.size() <= 12 &&
+             site.irradiationSource in ['PRESET', 'GPS_ONLINE', 'GPS_OFFLINE', 'MANUAL'] &&
+             site.orientation in ['SOUTH_30', 'SOUTH_15', 'SE_SW_30', 'EAST_WEST', 'FLAT', 'CUSTOM_VERTICAL'] &&
+             site.panelPowerWp is int && site.panelPowerWp >= 10 && site.panelPowerWp <= 2000 &&
+             site.panelAreaM2 is number && site.panelAreaM2 > 0 && site.panelAreaM2 <= 10 &&
+             site.spacingMarginPercent is number && site.spacingMarginPercent >= 0 && site.spacingMarginPercent <= 100;
+    }
+
+    function isValidSystemConfig(sys) {
+      return sys is map &&
+             sys.keys().hasAll(['loadRegime', 'consumptionInputMode', 'annualConsumptionKwh', 'meterPhase', 'meterAmperageA', 'meterLoadFactorPercent', 'autonomyDays', 'batteryType', 'systemVoltageV', 'batteryUnitVoltageV', 'batteryUnitCapacityAh', 'peakLoadWatts', 'pvToRegulatorDistanceM', 'pvToRegulatorCableMm2', 'pvCableKind', 'regToBatteryDistanceM', 'regToBatteryCableMm2', 'regToBatteryCableKind']) &&
+             sys.keys().hasOnly(['loadRegime', 'consumptionInputMode', 'annualConsumptionKwh', 'meterPhase', 'meterAmperageA', 'meterLoadFactorPercent', 'autonomyDays', 'batteryType', 'systemVoltageV', 'batteryUnitVoltageV', 'batteryUnitCapacityAh', 'peakLoadWatts', 'pvToRegulatorDistanceM', 'pvToRegulatorCableMm2', 'pvCableKind', 'regToBatteryDistanceM', 'regToBatteryCableMm2', 'regToBatteryCableKind']) &&
+             sys.loadRegime in ['DC_12V', 'DC_24V', 'DC_48V', 'AC_230V', 'AC_400V_TRI'] &&
+             sys.consumptionInputMode in ['ANNUAL', 'METER', 'APPLIANCES'] &&
+             sys.annualConsumptionKwh is number && sys.annualConsumptionKwh >= 0 &&
+             sys.meterPhase in ['MONO', 'TRIPHASE'] &&
+             sys.meterAmperageA is int && sys.meterAmperageA >= 1 &&
+             sys.autonomyDays is int && sys.autonomyDays >= 1 && sys.autonomyDays <= 30 &&
+             sys.batteryType in ['LIFEPO4', 'LEAD_GEL'] &&
+             sys.pvCableKind in ['SOLAR_FLEX_H1Z2Z2', 'FLEXIBLE_CU', 'RIGID_CU'] &&
+             sys.regToBatteryCableKind in ['SOLAR_FLEX_H1Z2Z2', 'FLEXIBLE_CU', 'RIGID_CU'];
+    }
+
+    function isValidFinanceConfig(fin) {
+      return fin is map &&
+             fin.keys().hasAll(['electricityRatePerKwh', 'feedInTariffPerKwh', 'selfConsumptionPercent', 'subsidyAmount', 'annualInflationPercent', 'annualMaintenanceCost']) &&
+             fin.keys().hasOnly(['electricityRatePerKwh', 'feedInTariffPerKwh', 'selfConsumptionPercent', 'customInstallationCost', 'subsidyAmount', 'annualInflationPercent', 'annualMaintenanceCost']) &&
+             fin.electricityRatePerKwh is number && fin.electricityRatePerKwh >= 0 &&
+             fin.feedInTariffPerKwh is number && fin.feedInTariffPerKwh >= 0 &&
+             fin.selfConsumptionPercent is number && fin.selfConsumptionPercent >= 0 && fin.selfConsumptionPercent <= 100 &&
+             fin.subsidyAmount is number && fin.subsidyAmount >= 0;
+    }
+
+    function isValidSolarProject(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.clientLocationName is string && data.clientLocationName.size() >= 1 && data.clientLocationName.size() <= 160 &&
+             data.mode in ['GRID_TIED', 'OFF_GRID', 'HYBRID'] &&
+             data.status in ['IN_PROGRESS', 'COMPLETED'] &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             isValidSiteConfig(data.siteConfig) &&
+             isValidSystemConfig(data.systemConfig) &&
+             isValidFinanceConfig(data.financeConfig) &&
+             data.appliances is list && data.appliances.size() <= 50 &&
+             (data.appliances.size() == 0 || data.appliances[0] is map) &&
+             data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/solar_projects/{projectId} {
+      // User-scoped list: strictly bound to path {userId}, never referencing existing() in list
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'clientLocationName', 'mode', 'status', 'notes',
+                         'siteConfig', 'systemConfig', 'financeConfig', 'appliances',
+                         'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'clientLocationName', 'mode', 'status', 'notes',
+                         'siteConfig', 'systemConfig', 'financeConfig', 'appliances',
+                         'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSolarProject(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       isValidSolarProject(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'clientLocationName', 'mode', 'status', 'notes',
+                           'siteConfig', 'systemConfig', 'financeConfig', 'appliances',
+                           'clientUpdatedAtMs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAtMs', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      function isValidProjectVersion(data, expectedUserId, expectedProjectId) {
+        return data.userId is string && data.userId == expectedUserId &&
+               data.projectId is string && data.projectId == expectedProjectId &&
+               data.snapshotReason in ['MANUAL_SAVE', 'AUTO_SYNC', 'PRE_RESTORE', 'RESTORE'] &&
+               data.changeSummary is string && data.changeSummary.size() >= 1 && data.changeSummary.size() <= 240 &&
+               data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+               data.clientLocationName is string && data.clientLocationName.size() >= 1 && data.clientLocationName.size() <= 160 &&
+               data.mode in ['GRID_TIED', 'OFF_GRID', 'HYBRID'] &&
+               data.status in ['IN_PROGRESS', 'COMPLETED'] &&
+               data.notes is string && data.notes.size() <= 2000 &&
+               isValidSiteConfig(data.siteConfig) &&
+               isValidSystemConfig(data.systemConfig) &&
+               isValidFinanceConfig(data.financeConfig) &&
+               data.appliances is list && data.appliances.size() <= 50 &&
+               (data.appliances.size() == 0 || data.appliances[0] is map) &&
+               data.installedPeakPowerKwc is number && data.installedPeakPowerKwc >= 0 &&
+               data.panelCount is int && data.panelCount >= 0 &&
+               data.annualConsumptionKwh is number && data.annualConsumptionKwh >= 0 &&
+               data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+               data.createdAt is timestamp && data.createdAt <= request.time;
+      }
+
+      match /versions/{versionId} {
+        allow list: if isOwner(userId) && isValidId(projectId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(versionId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidId(versionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'projectId', 'snapshotReason', 'changeSummary',
+                           'name', 'clientLocationName', 'mode', 'status', 'notes',
+                           'siteConfig', 'systemConfig', 'financeConfig', 'appliances',
+                           'installedPeakPowerKwc', 'panelCount', 'annualConsumptionKwh',
+                           'clientUpdatedAtMs', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'projectId', 'snapshotReason', 'changeSummary',
+                           'name', 'clientLocationName', 'mode', 'status', 'notes',
+                           'siteConfig', 'systemConfig', 'financeConfig', 'appliances',
+                           'installedPeakPowerKwc', 'panelCount', 'annualConsumptionKwh',
+                           'clientUpdatedAtMs', 'createdAt'
+                         ]) &&
+                         isValidProjectVersion(incoming(), userId, projectId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(versionId);
+      }
+    }
+  }
+}

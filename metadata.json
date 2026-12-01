@@ -1,0 +1,6 @@
+{
+  "name": "AESOLTEC Solaris",
+  "description": "Application de dimensionnement solaire photovoltaïque hors-ligne pour installations isolées et raccordées au réseau avec export PDF et base de données locale Room.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
